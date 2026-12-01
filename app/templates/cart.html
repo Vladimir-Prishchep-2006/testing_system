@@ -12,24 +12,24 @@ if (!token()) location.href = "/login";
 function render(cart) {
   const box = document.getElementById("cart");
   if (!cart.items.length) {
-    box.innerHTML = '<p>Корзина пуста. <a href="/">Выберите тесты в каталоге.</a></p>';
+    box.innerHTML = `<p>${tr("Корзина пуста.")} <a href="/">${tr("Выберите тесты в каталоге.")}</a></p>`;
     return;
   }
   box.innerHTML = `
     <table>
-      <thead><tr><th>Тест</th><th>Цена попытки</th><th>Попыток</th><th>Сумма</th><th></th></tr></thead>
+      <thead><tr><th>${tr("Тест")}</th><th>${tr("Цена попытки")}</th><th>${tr("Попыток")}</th><th>${tr("Сумма")}</th><th></th></tr></thead>
       <tbody>${cart.items.map((i) => `
         <tr>
-          <td><a href="/tests/${i.test.id}">${esc(i.test.title)}</a></td>
+          <td><a href="/tests/${i.test.id}">${esc(tr(i.test.title))}</a></td>
           <td>${money(i.test.price)}</td>
           <td><input type="number" min="1" max="20" value="${i.quantity}" onchange="setQuantity(${i.test.id}, this.value)"></td>
           <td>${money(i.subtotal)}</td>
-          <td><button class="ghost" onclick="removeItem(${i.test.id})">Удалить</button></td>
+          <td><button class="ghost" onclick="removeItem(${i.test.id})">${tr("Удалить")}</button></td>
         </tr>`).join("")}
       </tbody>
     </table>
-    <p class="total">Итого: <strong>${money(cart.total)}</strong></p>
-    <button onclick="checkout()">Оформить заказ</button>`;
+    <p class="total">${tr("Итого: {sum}", { sum: `<strong>${money(cart.total)}</strong>` })}</p>
+    <button onclick="checkout()">${tr("Оформить заказ")}</button>`;
 }
 
 async function load() { render(await api("/cart")); }
@@ -50,7 +50,7 @@ async function removeItem(id) {
 async function checkout() {
   try {
     const order = await api("/orders", { method: "POST" });
-    notify("Заказ №" + order.id + " оформлен", true);
+    notify(tr("Заказ №{id} оформлен", { id: order.id }), true);
     setTimeout(() => (location.href = "/profile"), 800);
   } catch (e) { notify(e.message); }
 }

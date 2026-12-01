@@ -1,0 +1,101 @@
+erDiagram
+    users ||--o{ orders : "user_id"
+    categories ||--o{ tests : "category_id"
+    users ||--o{ attempt_balances : "user_id"
+    tests ||--o{ attempt_balances : "test_id"
+    users ||--o{ attempts : "user_id"
+    tests ||--o{ attempts : "test_id"
+    users ||--o{ cart_items : "user_id"
+    tests ||--o{ cart_items : "test_id"
+    orders ||--o{ order_items : "order_id"
+    tests ||--o{ questions : "test_id"
+    users ||--o{ reviews : "user_id"
+    tests ||--o{ reviews : "test_id"
+    attempts ||--o{ attempt_answers : "attempt_id"
+    questions ||--o{ attempt_answers : "question_id"
+    questions ||--o{ options : "question_id"
+    categories {
+        int id PK
+        string name
+    }
+    users {
+        int id PK
+        string username
+        string hashed_password
+        string role
+    }
+    orders {
+        int id PK
+        int user_id FK
+        datetime created_at
+        int total
+        string status
+    }
+    tests {
+        int id PK
+        string title
+        string description
+        string difficulty
+        int duration_minutes
+        int pass_score
+        int price
+        int category_id FK
+    }
+    attempt_balances {
+        int id PK
+        int user_id FK
+        int test_id FK
+        int attempts_left
+    }
+    attempts {
+        int id PK
+        int user_id FK
+        int test_id FK
+        datetime started_at
+        datetime finished_at
+        int correct_count
+        int total
+        double percent
+        int grade
+        boolean passed
+    }
+    cart_items {
+        int id PK
+        int user_id FK
+        int test_id FK
+        int quantity
+    }
+    order_items {
+        int id PK
+        int order_id FK
+        int test_id
+        string title
+        int price
+        int quantity
+    }
+    questions {
+        int id PK
+        int test_id FK
+        string text
+    }
+    reviews {
+        int id PK
+        int user_id FK
+        int test_id FK
+        int rating
+        string comment
+        datetime updated_at
+    }
+    attempt_answers {
+        int id PK
+        int attempt_id FK
+        int question_id FK
+        json selected
+        boolean is_correct
+    }
+    options {
+        int id PK
+        int question_id FK
+        string text
+        boolean is_correct
+    }

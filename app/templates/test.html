@@ -12,14 +12,20 @@ const testId = {{ test_id }};
 let attempt = null;   // данные текущей попытки (null, пока тест не начат или уже отправлен)
 let timerId = null;
 
+// Описание из базы: автоматическую фразу «Тест по теме «...»» показываем на языке интерфейса
+function descText(t) {
+  const m = t.description.match(/^Тест по теме «(.+?)»\./);
+  return m ? tr("Тест по теме «{title}».", { title: tr(m[1]) }) : tr(t.description);
+}
+
 async function init() {
   let t;
   try { t = await api("/tests/" + testId); }
   catch (e) {
-    document.getElementById("info").innerHTML = `<h1>Тест не найден</h1><a href="/">К каталогу</a>`;
+    document.getElementById("info").innerHTML = `<h1>${tr("Тест не найден")}</h1><a href="/">${tr("К каталогу")}</a>`;
     return;
   }
-  document.title = t.title;
+  document.title = tr(t.title);
 
   // сколько попыток уже куплено (только для вошедшего пользователя)
   let left = 0;
@@ -29,22 +35,78 @@ async function init() {
   }
 
   document.getElementById("info").innerHTML = `
-    <h1>${esc(t.title)}</h1>
-    <p>${esc(t.description)}</p>
-    <p class="meta">${esc(t.category.name)}. Время: ${t.duration_minutes} мин. Вопросов: ${t.questions_count}.
-      Проходной балл: ${t.pass_score}%.</p>
-    <p class="total">Цена одной попытки: <span class="price">${money(t.price)}</span></p>
+    <h1>${esc(tr(t.title))}</h1>
+    <p>${esc(descText(t))}</p>
+    <p class="meta">${tr("{category}. Время: {minutes} мин. Вопросов: {n}. Проходной балл: {pass}%. Рейтинг: {rating}.", {
+      category: esc(tr(t.category.name)), minutes: t.duration_minutes, n: t.questions_count,
+      pass: t.pass_score, rating: ratingText(t) })}</p>
+    <p class="total">${tr("Цена одной попытки:")} <span class="price">${money(t.price)}</span></p>
     <p>
-      <button class="ghost" onclick="addToCart()">В корзину</button>
-      ${left > 0 ? `<button onclick="start()">Начать тест (попыток: ${left})</button>` : ""}
+      <button class="ghost" onclick="addToCart()">${tr("В корзину")}</button>
+      ${left > 0 ? `<button onclick="start()">${tr("Начать тест (попыток: {n})", { n: left })}</button>` : ""}
     </p>
-    ${left > 0 ? "" : '<p class="meta">Чтобы пройти тест, купите хотя бы одну попытку.</p>'}`;
+    ${left > 0 ? "" : `<p class="meta">${tr("Чтобы пройти тест, купите хотя бы одну попытку.")}</p>`}
+    <div id="leaders"></div>
+    <div id="reviews"></div>`;
+  loadLeaders(t);
+  loadReviews(t);
+}
+
+async function loadLeaders(t) {
+  const rows = await api(`/tests/${t.id}/leaderboard?limit=5`);
+  document.getElementById("leaders").innerHTML = `<h2>${tr("Лучшие результаты")}</h2>` + (rows.length ? `
+    <table>
+      <thead><tr><th>№</th><th>${tr("Студент")}</th><th>${tr("Результат")}</th><th>${tr("Оценка")}</th><th>${tr("Время")}</th></tr></thead>
+      <tbody>${rows.map((r) => `
+        <tr><td>${r.rank}</td><td>${esc(r.username)}</td><td>${r.percent}%</td><td>${r.grade}</td><td>${fmtTime(r.seconds)}</td></tr>`).join("")}
+      </tbody>
+    </table>` : `<p>${tr("Пока никто не проходил этот тест.")}</p>`);
+}
+
+async function loadReviews(t) {
+  const reviews = await api(`/tests/${t.id}/reviews`);
+  let canReview = false;
+  if (token()) {
+    const mine = await api("/attempts/me");
+    canReview = mine.some((a) => a.test_id === t.id && a.finished_at);   // оценить можно после завершённой попытки
+  }
+
+  document.getElementById("reviews").innerHTML = `
+    <h2>${tr("Отзывы")}</h2>
+    ${reviews.map((r) => `
+      <div class="row"><div>
+        <strong>${esc(r.username)}</strong> <span class="stars">${stars(r.rating)}</span>
+        <p class="meta">${esc(r.comment) || tr("без комментария")}</p>
+      </div></div>`).join("") || `<p>${tr("Отзывов пока нет.")}</p>`}
+    ${canReview ? `
+      <h2>${tr("Ваша оценка")}</h2>
+      <form id="review-form" class="filters">
+        <select name="rating">
+          <option value="5">${tr("5 — отлично")}</option><option value="4">${tr("4 — хорошо")}</option>
+          <option value="3">${tr("3 — нормально")}</option><option value="2">${tr("2 — плохо")}</option>
+          <option value="1">${tr("1 — ужасно")}</option>
+        </select>
+        <input name="comment" placeholder="${tr("Комментарий (необязательно)")}" maxlength="1000">
+        <button>${tr("Отправить")}</button>
+      </form>
+      <p class="meta">${tr("Новая оценка заменит предыдущую.")}</p>` : ""}`;
+
+  const form = document.getElementById("review-form");
+  if (form) form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    try {
+      await api(`/tests/${t.id}/review`, { method: "PUT", json: { rating: Number(f.get("rating")), comment: f.get("comment") } });
+      notify(tr("Спасибо за отзыв!"), true);
+      init();   // перерисовать страницу: рейтинг и список отзывов обновятся
+    } catch (err) { notify(err.message); }
+  });
 }
 
 async function addToCart() {
   try {
     await api("/cart/items", { method: "POST", json: { test_id: testId, quantity: 1 } });
-    notify("Тест добавлен в корзину", true);
+    notify(tr("Тест добавлен в корзину"), true);
     renderNav();
   } catch (e) { notify(e.message); }
 }
@@ -58,10 +120,10 @@ async function start() {
   const quiz = document.getElementById("quiz");
   quiz.innerHTML = attempt.questions.map((q, i) => `
     <fieldset data-question="${q.id}">
-      <legend>${i + 1}. ${esc(q.text)}${q.multiple ? " (несколько ответов)" : ""}</legend>
+      <legend>${i + 1}. ${esc(q.text)}${q.multiple ? " " + tr("(несколько ответов)") : ""}</legend>
       ${q.options.map((o) => `
         <label><input type="${q.multiple ? "checkbox" : "radio"}" name="q${q.id}" value="${o.id}"> ${esc(o.text)}</label>`).join("")}
-    </fieldset>`).join("") + '<button type="submit">Завершить тест</button>';
+    </fieldset>`).join("") + `<button type="submit">${tr("Завершить тест")}</button>`;
   quiz.hidden = false;
 
   // сервер отдаёт время UTC без часового пояса, поэтому добавляем "Z"
@@ -73,7 +135,7 @@ function runTimer(deadline) {
   el.hidden = false;
   timerId = setInterval(() => {
     const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
-    el.textContent = `Осталось ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    el.textContent = tr("Осталось {time}", { time: fmtTime(left) });
     if (left === 0) submit();   // время вышло: отправляем то, что успели отметить
   }, 500);
 }
@@ -94,12 +156,12 @@ async function submit() {
   try {
     const r = await api(`/attempts/${id}/submit`, { method: "POST", json: { answers } });
     box.innerHTML = `
-      <h1>${r.passed ? "Тест сдан" : "Тест не сдан"}</h1>
-      <p>Правильных ответов: ${r.correct_count} из ${r.total} (${r.percent}%).</p>
-      <p>Оценка: <strong>${r.grade}</strong></p>
-      <p><a href="/">К каталогу</a>, <a href="/profile">личный кабинет</a></p>`;
+      <h1>${r.passed ? tr("Тест сдан") : tr("Тест не сдан")}</h1>
+      <p>${tr("Правильных ответов: {c} из {n} ({p}%).", { c: r.correct_count, n: r.total, p: r.percent })}</p>
+      <p>${tr("Оценка: {g}", { g: `<strong>${r.grade}</strong>` })}</p>
+      <p><a href="/tests/${testId}">${tr("Оценить тест")}</a>, <a href="/">${tr("к каталогу")}</a>, <a href="/profile">${tr("личный кабинет")}</a></p>`;
   } catch (e) {
-    box.innerHTML = `<h1>Попытка не принята</h1><p>${esc(e.message)}</p><a href="/">К каталогу</a>`;
+    box.innerHTML = `<h1>${tr("Попытка не принята")}</h1><p>${esc(e.message)}</p><a href="/">${tr("К каталогу")}</a>`;
   }
 }
 

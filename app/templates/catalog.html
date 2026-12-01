@@ -34,7 +34,7 @@ let page = 1;
 async function loadCategories() {
   const categories = await api("/categories");
   const select = document.querySelector("[name=category_id]");
-  categories.forEach((c) => select.add(new Option(c.name, c.id)));
+  categories.forEach((c) => select.add(new Option(tr(c.name), c.id)));
 }
 
 async function load() {
@@ -49,36 +49,36 @@ async function load() {
   document.getElementById("list").innerHTML = data.items.map((t) => `
     <div class="row">
       <div>
-        <h3><a href="/tests/${t.id}">${esc(t.title)}</a></h3>
-        <p class="meta">${esc(t.category.name)}, ${LEVEL[t.difficulty]}, ${t.duration_minutes} мин, вопросов: ${t.questions_count}</p>
+        <h3><a href="/tests/${t.id}">${esc(tr(t.title))}</a></h3>
+        <p class="meta">${esc(tr(t.category.name))}, ${tr(LEVEL[t.difficulty])}, ${tr("{n} мин", { n: t.duration_minutes })}, ${tr("вопросов: {n}", { n: t.questions_count })}, ${ratingText(t)}</p>
       </div>
       <div class="side">
         <span class="price">${money(t.price)}</span>
-        <button class="ghost" onclick="addToCart(${t.id})">В корзину</button>
+        <button class="ghost" onclick="addToCart(${t.id})">${tr("В корзину")}</button>
       </div>
-    </div>`).join("") || "<p>Ничего не найдено</p>";
+    </div>`).join("") || `<p>${tr("Ничего не найдено")}</p>`;
 
   document.getElementById("pager").innerHTML = `
-    <button class="ghost" ${page <= 1 ? "disabled" : ""} onclick="go(${page - 1})">Назад</button>
-    <span>Страница ${data.page} из ${data.pages}, найдено: ${data.total}</span>
-    <button class="ghost" ${page >= data.pages ? "disabled" : ""} onclick="go(${page + 1})">Вперёд</button>`;
+    <button class="ghost" ${page <= 1 ? "disabled" : ""} onclick="go(${page - 1})">${tr("Назад")}</button>
+    <span>${tr("Страница {page} из {pages}, найдено: {total}", { page: data.page, pages: data.pages, total: data.total })}</span>
+    <button class="ghost" ${page >= data.pages ? "disabled" : ""} onclick="go(${page + 1})">${tr("Вперёд")}</button>`;
 }
 
 function go(p) { page = p; load(); }
+
+async function addToCart(id) {
+  try {
+    await api("/cart/items", { method: "POST", json: { test_id: id, quantity: 1 } });
+    notify(tr("Тест добавлен в корзину"), true);
+    renderNav();
+  } catch (e) { notify(e.message); }
+}
 
 document.getElementById("filters").addEventListener("submit", (e) => {
   e.preventDefault();
   page = 1;
   load();
 });
-
-async function addToCart(id) {
-  try {
-    await api("/cart/items", { method: "POST", json: { test_id: id, quantity: 1 } });
-    notify("Тест добавлен в корзину", true);
-    renderNav();
-  } catch (e) { notify(e.message); }
-}
 
 loadCategories().then(load);
 </script>

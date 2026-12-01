@@ -45,10 +45,23 @@ class Test(Base):
     attempts: Mapped[list["Attempt"]] = relationship(back_populates="test", cascade="all, delete-orphan")
     cart_items: Mapped[list["CartItem"]] = relationship(back_populates="test", cascade="all, delete-orphan")
     balances: Mapped[list["AttemptBalance"]] = relationship(back_populates="test", cascade="all, delete-orphan")
+    reviews: Mapped[list["Review"]] = relationship(back_populates="test", cascade="all, delete-orphan")
 
     @property
     def questions_count(self) -> int:
         return len(self.questions)
+
+
+    @property
+    def reviews_count(self) -> int:
+        return len(self.reviews)
+
+    @property
+    def rating(self) -> float | None:
+        """Средняя оценка теста или None, если оценок ещё нет."""
+        if not self.reviews:
+            return None
+        return round(sum(r.rating for r in self.reviews) / len(self.reviews), 1)
 
 class Question(Base):
     __tablename__ = "questions"
@@ -163,3 +176,23 @@ class AttemptAnswer(Base):
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
     selected: Mapped[list[int]] = mapped_column(JSON)  # id выбранных вариантов
     is_correct: Mapped[bool]
+
+
+class Review(Base):
+    """Оценка и отзыв о тесте. Один пользователь оставляет один отзыв на тест."""
+    __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("user_id", "test_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    test_id: Mapped[int] = mapped_column(ForeignKey("tests.id"))
+    rating: Mapped[int]  # от 1 до 5
+    comment: Mapped[str] = mapped_column(String(1000), default="")
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    user: Mapped[User] = relationship()
+    test: Mapped[Test] = relationship(back_populates="reviews")
+
+    @property
+    def username(self) -> str:
+        return self.user.username

@@ -40,3 +40,8 @@ button:disabled { opacity: .5; cursor: default; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
 td input[type=number] { width: 72px; }
+
+.stars { color: #b7791f; }
+
+.nav-right { display: flex; align-items: center; }
+nav select { margin-left: 16px; padding: 4px 6px; }

@@ -7,8 +7,12 @@ from fastapi.templating import Jinja2Templates
 
 from . import models  # noqa: F401  (регистрирует таблицы в Base.metadata)
 from .database import Base, SessionLocal, engine
-from .routers import attempts, auth, cart, catalog, orders
+from .routers import attempts, auth, cart, catalog, leaderboard, orders, reviews
 from .seed import seed
+
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from .i18n import pick_language, translate
 
 BASE_DIR = Path(__file__).parent
 
@@ -24,7 +28,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Система онлайн-тестирования и оценки результатов", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-for router in (auth.router, catalog.router, cart.router, orders.router, attempts.router):
+@app.exception_handler(StarletteHTTPException)
+async def translated_http_exception(request: Request, exc: StarletteHTTPException):
+    """Переводит текст ошибки на язык из заголовка Accept-Language."""
+    lang = pick_language(request.headers.get("accept-language"))
+    exc.detail = translate(str(exc.detail), lang)
+    return await http_exception_handler(request, exc)
+for router in (auth.router, catalog.router, cart.router, orders.router, attempts.router, reviews.router,
+               leaderboard.router):
     app.include_router(router)
 
 
@@ -53,3 +64,8 @@ def page_cart(request: Request):
 @app.get("/profile", include_in_schema=False)
 def page_profile(request: Request):
     return templates.TemplateResponse(request, "profile.html")
+
+
+@app.get("/leaderboard", include_in_schema=False)
+def page_leaderboard(request: Request):
+    return templates.TemplateResponse(request, "leaderboard.html")

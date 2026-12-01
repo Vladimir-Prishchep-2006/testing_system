@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Рейтинг{% endblock %}
+{% block content %}
+<h1>Рейтинг</h1>
+
+<h2>Общий рейтинг</h2>
+<p class="meta">Очки: сумма лучших результатов (в процентах) по каждому пройденному тесту.</p>
+<table>
+  <thead><tr><th>№</th><th>Студент</th><th>Очки</th><th>Тестов пройдено</th><th>Из них сдано</th></tr></thead>
+  <tbody id="overall"></tbody>
+</table>
+
+<h2>Лучшие по тесту</h2>
+<select id="test-select"></select>
+<table>
+  <thead><tr><th>№</th><th>Студент</th><th>Результат</th><th>Оценка</th><th>Время</th></tr></thead>
+  <tbody id="per-test"></tbody>
+</table>
+{% endblock %}
+
+{% block script %}
+<script>
+async function loadOverall() {
+  const rows = await api("/leaderboard?limit=10");
+  document.getElementById("overall").innerHTML = rows.map((r) => `
+    <tr><td>${r.rank}</td><td>${esc(r.username)}</td><td>${r.points}</td><td>${r.tests}</td><td>${r.passed}</td></tr>`).join("")
+    || `<tr><td colspan="5">${tr("Пока никто не проходил тесты")}</td></tr>`;
+}
+
+async function loadPerTest() {
+  const id = document.getElementById("test-select").value;
+  const rows = await api(`/tests/${id}/leaderboard?limit=10`);
+  document.getElementById("per-test").innerHTML = rows.map((r) => `
+    <tr><td>${r.rank}</td><td>${esc(r.username)}</td><td>${r.percent}%</td><td>${r.grade}</td><td>${fmtTime(r.seconds)}</td></tr>`).join("")
+    || `<tr><td colspan="5">${tr("Этот тест ещё никто не проходил")}</td></tr>`;
+}
+
+async function init() {
+  loadOverall();
+  const tests = await api("/tests?size=50&sort=title");
+  const select = document.getElementById("test-select");
+  tests.items                                   // сортируем уже переведённые названия
+    .map((t) => ({ id: t.id, title: tr(t.title) }))
+    .sort((a, b) => a.title.localeCompare(b.title, LOCALE))
+    .forEach((t) => select.add(new Option(t.title, t.id)));
+  select.addEventListener("change", loadPerTest);
+  loadPerTest();
+}
+
+init();
+</script>
+{% endblock %}

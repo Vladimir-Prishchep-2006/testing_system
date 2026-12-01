@@ -52,6 +52,8 @@ class TestRead(TestCreate):
     id: int
     category: CategoryRead
     questions_count: int
+    rating: float | None
+    reviews_count: int
 
 
 class TestPage(BaseModel):
@@ -185,3 +187,35 @@ class TestStats(BaseModel):
     avg_percent: float
     pass_rate: float
     questions: list[QuestionStat]
+
+
+
+# ---------- отзывы ----------
+class ReviewCreate(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
+
+
+class ReviewRead(ORM):
+    id: int
+    username: str
+    rating: int
+    comment: str
+    updated_at: datetime
+
+
+# ---------- рейтинг ----------
+class TestLeaderRow(BaseModel):
+    rank: int
+    username: str
+    percent: float
+    grade: int
+    seconds: int  # сколько длилась лучшая попытка
+
+
+class OverallLeaderRow(BaseModel):
+    rank: int
+    username: str
+    points: float
+    tests: int
+    passed: int
