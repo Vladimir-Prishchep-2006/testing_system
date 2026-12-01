@@ -58,7 +58,6 @@ uvicorn app.main:app --reload
 
 
 
-\## Соответствие методичке (п. 3.2)
 
 
 
